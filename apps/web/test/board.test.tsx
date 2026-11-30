@@ -16,6 +16,9 @@ function withClient(ui: React.ReactNode) {
   return <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
 }
 
+import { buildDependencyGraph } from '@spec-hub/core'
+import { useState } from 'react'
+import type { Show } from '@/features/board/board-show'
 import { BoardStats } from '@/features/board/board-stats'
 import { FeatureList } from '@/features/board/feature-list'
 import { SideRail } from '@/features/board/side-rail'
@@ -75,15 +78,17 @@ const board: Board = {
   members: [],
 }
 
+// a row badge can carry the same word (Blocked), so find the label inside a tile
 function tile(label: string) {
-  return screen.getByText(label).closest('[data-slot="stat-tile"]') as HTMLElement
+  const el = screen.getAllByText(label).find((e) => e.closest('[data-slot="stat-tile"]'))
+  return el?.closest('[data-slot="stat-tile"]') as HTMLElement
 }
 
 test('stat strip counts and list titles', () => {
   render(
     withClient(
       <>
-        <BoardStats board={board} />
+        <BoardStats board={board} blockedBy={buildDependencyGraph(board).blockedBy} />
         <FeatureList slug="demo" inFlight={board.inFlight} stale={[]} />
       </>,
     ),
@@ -92,6 +97,59 @@ test('stat strip counts and list titles', () => {
   expect(within(tile('Blocked')).getByText('1')).toBeTruthy()
   expect(within(tile('Collisions')).getByText('1')).toBeTruthy()
   expect(screen.getByText('Alpha feature')).toBeTruthy()
+})
+
+function FilteredBoard({ b }: { b: Board }) {
+  const [show, setShow] = useState<Show | undefined>()
+  const blockedBy = buildDependencyGraph(b).blockedBy
+  return withClient(
+    <>
+      <BoardStats board={b} blockedBy={blockedBy} show={show} onShow={setShow} />
+      <FeatureList
+        slug="demo"
+        inFlight={b.inFlight}
+        stale={b.stale}
+        blockedBy={blockedBy}
+        show={show}
+        onShow={setShow}
+      />
+    </>,
+  )
+}
+
+test('a stat tile shows only its features in the list; a second click shows all again', () => {
+  const unclear: Board = {
+    ...board,
+    inFlight: [
+      ...board.inFlight,
+      { ...base, dir: '003-c', number: '003', title: 'Gamma feature', openClarifications: 2 },
+    ],
+  }
+  render(<FilteredBoard b={unclear} />)
+  const t = tile('Needs clarification')
+  expect(within(t).getByText('1')).toBeTruthy()
+  fireEvent.click(t)
+  expect(t.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByText('Gamma feature')).toBeTruthy()
+  expect(screen.queryByText('Alpha feature')).toBeNull()
+  expect(screen.queryByText('Beta feature')).toBeNull()
+  expect(screen.getByText('Showing 1 of 3')).toBeTruthy()
+  fireEvent.click(t)
+  expect(t.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByText('Alpha feature')).toBeTruthy()
+})
+
+test('each tile filters to the rows it counts, and the chip clears it', () => {
+  render(<FilteredBoard b={board} />)
+  fireEvent.click(tile('Blocked'))
+  expect(screen.getByText('Beta feature')).toBeTruthy()
+  expect(screen.queryByText('Alpha feature')).toBeNull()
+  fireEvent.click(tile('Implementing'))
+  expect(screen.getByText('Alpha feature')).toBeTruthy()
+  expect(screen.queryByText('Beta feature')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop showing only Implementing' }))
+  expect(screen.getByText('Beta feature')).toBeTruthy()
+  expect(tile('In flight').getAttribute('aria-pressed')).toBe('true')
 })
 
 test('a recently landed row links to its feature page', () => {

@@ -1,7 +1,7 @@
 import type { BoardEntry, PhaseKind } from '@spec-hub/core'
 import { Link } from '@tanstack/react-router'
 import { type ColumnDef, flexRender, tableFeatures, useTable } from '@tanstack/react-table'
-import { ChevronRight, CircleCheck, GitBranch, Link as LinkIcon, Search, SearchX } from 'lucide-react'
+import { ChevronRight, CircleCheck, GitBranch, Link as LinkIcon, Search, SearchX, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { EmptyState } from '@/components/empty-state'
 import { FeatureStateBadges, progressOf } from '@/components/feature-card'
@@ -26,6 +26,7 @@ import { copyLink, featureUrl } from '@/features/done/copy-link'
 import { useMarkDone } from '@/features/done/use-mark-done'
 import { shortAgo } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { SHOW_LABEL, type Show, showTest } from './board-show'
 
 const features = tableFeatures({})
 
@@ -200,12 +201,17 @@ export function FeatureList({
   slug,
   inFlight,
   stale,
-  blockedBy,
+  blockedBy = new Map(),
+  show,
+  onShow,
 }: {
   slug: string
   inFlight: BoardEntry[]
   stale: BoardEntry[]
   blockedBy?: Map<string, string[]>
+  /** A stat tile's filter (board-show.ts), on top of search, owner and phase. */
+  show?: Show
+  onShow?: (show: Show | undefined) => void
 }) {
   const [query, setQuery] = useState('')
   const [owner, setOwner] = useState('all')
@@ -215,13 +221,15 @@ export function FeatureList({
     [inFlight, stale],
   )
   const q = query.trim().toLowerCase()
-  const shown = inFlight.filter((e) => matches(e, q, owner, phases))
-  const shownStale = stale.filter((e) => matches(e, q, owner, phases))
-  const filtered = q !== '' || owner !== 'all' || phases.length > 0
+  const tile = show ? showTest(show, blockedBy) : () => true
+  const shown = inFlight.filter((e) => tile(e) && matches(e, q, owner, phases))
+  const shownStale = stale.filter((e) => tile(e) && matches(e, q, owner, phases))
+  const filtered = show !== undefined || q !== '' || owner !== 'all' || phases.length > 0
   const clear = () => {
     setQuery('')
     setOwner('all')
     setPhases([])
+    onShow?.(undefined)
   }
 
   return (
@@ -236,6 +244,17 @@ export function FeatureList({
         }
         action={
           <>
+            {show ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-8"
+                aria-label={`Stop showing only ${SHOW_LABEL[show]}`}
+                onClick={() => onShow?.(undefined)}
+              >
+                {SHOW_LABEL[show]} <X />
+              </Button>
+            ) : null}
             <div className="relative w-full sm:w-auto">
               <Search
                 aria-hidden
@@ -282,7 +301,7 @@ export function FeatureList({
             }
           >
             {filtered
-              ? 'Try another owner, phase or search.'
+              ? 'Try another filter, owner, phase or search.'
               : 'Every feature has landed or gone stale. New work shows up here as soon as a clone reports it.'}
           </EmptyState>
         )}
