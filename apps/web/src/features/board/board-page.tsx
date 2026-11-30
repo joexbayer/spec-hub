@@ -38,6 +38,7 @@ import type { ApiError } from '@/lib/api'
 import { meQuery } from '@/lib/query'
 import { shortAgo } from '@/lib/time'
 import { isFinal, type LastReportAt, useBoard } from './board-query'
+import type { Show } from './board-show'
 import { BoardStats } from './board-stats'
 import { FeatureList } from './feature-list'
 import { SideRail } from './side-rail'
@@ -54,10 +55,14 @@ export function BoardPage({
   slug,
   view,
   onViewChange,
+  show,
+  onShowChange,
 }: {
   slug: string
   view: BoardView
   onViewChange: (v: BoardView) => void
+  show?: Show
+  onShowChange?: (show: Show | undefined) => void
 }) {
   const me = useQuery(meQuery)
   const { board: query, lastReportAt, pending, defaultBranch } = useBoard(slug)
@@ -167,7 +172,12 @@ export function BoardPage({
         </Panel>
       ) : (
         <>
-          <BoardStats board={board} />
+          <BoardStats
+            board={board}
+            blockedBy={blockedBy}
+            show={view === 'list' ? show : undefined}
+            onShow={onShowChange}
+          />
           <div className={view === 'list' ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]' : 'space-y-6'}>
             <div className="min-w-0">
               {view === 'list' ? (
@@ -176,6 +186,8 @@ export function BoardPage({
                   inFlight={board.inFlight}
                   stale={board.stale}
                   blockedBy={blockedBy}
+                  show={show}
+                  onShow={onShowChange}
                 />
               ) : view === 'pipeline' ? (
                 <PipelineView slug={slug} board={board} defaultBranch={defaultBranch} />
