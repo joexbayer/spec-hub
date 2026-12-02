@@ -256,6 +256,16 @@ describe('reporter end to end (real hub, real git)', () => {
     )
   })
 
+  it('hooks with an unset core.hooksPath says there is nothing to install instead of printing usage', async () => {
+    const sb = new Sandbox()
+    const repo = sb.repo({ hubPort: hub.port, project: 'unused' })
+    const r = await repo.spechub(['hooks', ''])
+    expect(r.status).toBe(0)
+    expect(r.stdout).toContain('does not set core.hooksPath')
+    expect(r.stderr).not.toContain('usage:')
+    expect(existsSync(join(repo.dir, '.git/hooks/post-commit'))).toBe(false)
+  })
+
   it('installs into .husky (not husky 9 generated .husky/_) and runs before a hook that ends in exec', async () => {
     const { repo, sb, token, cloneId } = await connectedClone()
     // husky 9: core.hooksPath=.husky/_ holds ignored stubs that run .husky/<hook> through h
@@ -336,6 +346,11 @@ describe('reporter end to end (real hub, real git)', () => {
     expect(created.status).toBe(0)
     const server = JSON.parse(readFileSync(join(repo.dir, '.mcp.json'), 'utf8')).mcpServers['spec-hub']
     expect(server.url).toBe(`http://127.0.0.1:${hub.port}/mcp/${project.slug}`)
+    // what someone configuring another agent by hand needs
+    expect(created.stdout).toContain(`URL:     ${server.url} (streamable HTTP)`)
+    expect(created.stdout).toContain('Authorization: Bearer <your spec-hub token>')
+    expect(created.stdout).toContain(`http://127.0.0.1:${hub.port}/tokens`)
+    expect(created.stdout).toContain(`CLAUDE_CODE_MCP_SERVER_URL=${server.url} sh `)
 
     // as Claude Code runs it: through a shell, from the project directory
     const helper = await sb.runAsync(repo.dir, 'sh', ['-c', server.headersHelper], {
@@ -354,6 +369,7 @@ describe('reporter end to end (real hub, real git)', () => {
     const again = await repo.spechub(['mcp'])
     expect(again.status).toBe(0)
     expect(again.stdout).toContain('already has')
+    expect(again.stdout).toContain(`URL:     ${server.url}`)
   })
 
   it('status reports the agent setup: no server, other address, no token, ready', async () => {
@@ -386,6 +402,7 @@ describe('reporter end to end (real hub, real git)', () => {
     expect(r.stderr).toContain(
       '"headersHelper": "sh .specify/extensions/spec-hub/scripts/spec-hub mcp-headers"',
     )
+    expect(r.stderr).toContain('To set up another agent yourself:')
     expect(readFileSync(join(repo.dir, '.mcp.json'), 'utf8')).toBe(existing)
   })
 

@@ -32,6 +32,8 @@ export function ConnectLanes({ info }: { info: ConnectInfo }) {
           <SetupLane
             installCommand={info.installCommand}
             configSnippet={info.configSnippet}
+            mcpUrl={info.mcpUrl}
+            tokenKey={tokenKey}
             onConnectYourself={() => setLane('yourself')}
           />
         </TabsContent>

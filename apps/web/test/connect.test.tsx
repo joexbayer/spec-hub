@@ -95,3 +95,15 @@ test('no personal claude mcp add entry anywhere; troubleshooting gives status an
     ),
   ).toBeTruthy()
 })
+
+test('"Set it up yourself" opens the details another agent needs: URL, transport, header, token', () => {
+  show({ projectReported: false })
+  fireEvent.click(screen.getByRole('button', { name: 'Set it up yourself' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog.textContent).toContain('https://hub/mcp/demo')
+  expect(dialog.textContent).toContain('Streamable HTTP')
+  expect(dialog.textContent).toContain('Authorization: Bearer <your token>')
+  expect(dialog.textContent).toContain(
+    'CLAUDE_CODE_MCP_SERVER_URL=https://hub/mcp/demo sh .specify/extensions/spec-hub/scripts/spec-hub mcp-headers',
+  )
+})
