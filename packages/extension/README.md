@@ -86,6 +86,10 @@ With the repository set up, a developer has nothing to configure: run `connect`,
 at the repository root and approve the spec-hub server. Do not add the server with `claude mcp add`;
 a personal entry overrides `.mcp.json`.
 
+`mcp` also prints what another agent needs to be set up by hand: the server URL (streamable HTTP),
+the `Authorization: Bearer <token>` header, where to get a token, and the command that prints your
+header.
+
 For teams without the extension, commit this `.mcp.json` instead (each person sets `SPEC_HUB_TOKEN` in their
 shell profile):
 

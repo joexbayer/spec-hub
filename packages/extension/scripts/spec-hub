@@ -1078,8 +1078,14 @@ cmd_private() {
 
 # hooks DIR: add the hook line to the four team-managed hooks in DIR (idempotent).
 cmd_hooks() {
-  [ $# -eq 1 ] && [ -n "$1" ] || usage
+  [ $# -eq 1 ] || usage
   enter_repo
+  if [ -z "$1" ]; then
+    # what the documented `hooks "$(git config core.hooksPath)"` passes in a repository without one
+    printf 'This repository does not set core.hooksPath, so there are no team hooks to install.\n'
+    printf 'Nothing to do: connect installs the hooks in each clone.\n'
+    exit 0
+  fi
   dir=$(team_dir "$1")
   mkdir -p "$dir" || exit 1
   changed=
@@ -1118,6 +1124,16 @@ mcp_entry() {
     "$(json_str "$HUB_URL/mcp/$PROJECT")" "$(json_str "sh $SELF mcp-headers")"
 }
 
+# mcp_manual: what an agent other than Claude Code (or a hand-made config) needs.
+mcp_manual() {
+  url="$HUB_URL/mcp/$PROJECT"
+  printf '\nTo set up another agent yourself:\n'
+  printf '  URL:     %s (streamable HTTP)\n' "$url"
+  printf '  Header:  Authorization: Bearer <your spec-hub token>\n'
+  printf '  Token:   the one you gave connect, or a new one from %s/tokens\n' "$HUB_URL"
+  printf '  Print your header: CLAUDE_CODE_MCP_SERVER_URL=%s sh %s mcp-headers\n' "$url" "$SELF"
+}
+
 cmd_mcp() {
   [ $# -eq 0 ] || usage
   enter_configured_repo
@@ -1126,15 +1142,18 @@ cmd_mcp() {
     printf 'Created .mcp.json\n'
     printf 'Commit it so every checkout and teammate gets the server: git add .mcp.json && git commit\n'
     printf 'Note: the agent runs %s from the checked-out branch to get your token; review changes to it and to .mcp.json like hook changes.\n' "$SELF"
+    mcp_manual
     exit 0
   fi
   if grep -qF "$SELF mcp-headers" .mcp.json; then
     printf '.mcp.json already has the spec-hub server.\n'
+    mcp_manual
     exit 0
   fi
   # no JSON tool to merge with: the developer pastes the entry
   printf 'spec-hub: .mcp.json exists. Put this under "mcpServers", replacing any spec-hub entry:\n\n%s\n' \
     "$(mcp_entry)" >&2
+  mcp_manual >&2
   exit 1
 }
 

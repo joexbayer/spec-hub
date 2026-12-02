@@ -3,6 +3,7 @@ import { CopyBlock } from '@/components/copy-block'
 import { Panel, PanelBody, PanelHeader } from '@/components/panel'
 import { Button } from '@/components/ui/button'
 import { HOOKS_COMMAND, MCP_COMMAND } from './commands'
+import { McpManualDialog } from './mcp-manual'
 import { Step } from './step'
 
 const COMMIT_COMMAND =
@@ -12,10 +13,14 @@ const ALLOW_TOOLS = JSON.stringify({ permissions: { allow: ['mcp__spec-hub__*'] 
 export function SetupLane({
   installCommand,
   configSnippet,
+  mcpUrl,
+  tokenKey,
   onConnectYourself,
 }: {
   installCommand: string
   configSnippet: string
+  mcpUrl: string
+  tokenKey: string | null
   onConnectYourself: () => void
 }) {
   return (
@@ -49,6 +54,7 @@ export function SetupLane({
           >
             <CopyBlock value={MCP_COMMAND} />
             <CopyBlock label="Allow its tools: .claude/settings.json" value={ALLOW_TOOLS} />
+            <McpManualDialog mcpUrl={mcpUrl} tokenKey={tokenKey} />
           </Step>
           <Step
             n={5}

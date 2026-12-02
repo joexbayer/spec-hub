@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CopyBlock } from '@/components/copy-block'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { McpManual } from './mcp-manual'
 
 const TAB_KEY = 'spec-hub.agent-client'
 const CLIENTS = ['claude-code', 'vscode', 'cursor', 'other'] as const
@@ -28,7 +29,6 @@ function saveTab(tab: string) {
 export function AgentSetup({ mcpUrl, tokenKey }: { mcpUrl: string; tokenKey: string | null }) {
   const [tab, setTab] = useState<Client>(readTab)
   const token = tokenKey ?? '<your token>'
-  const header = `Authorization: Bearer ${token}`
 
   const vscodeFile = json({
     servers: {
@@ -77,9 +77,7 @@ export function AgentSetup({ mcpUrl, tokenKey }: { mcpUrl: string; tokenKey: str
           <CopyBlock label="~/.cursor/mcp.json" value={cursorFile} />
         </TabsContent>
         <TabsContent value="other" className="space-y-3">
-          <CopyBlock label="URL" value={mcpUrl} />
-          <CopyBlock label="Transport" value="Streamable HTTP" />
-          <CopyBlock label="Header" value={header} />
+          <McpManual mcpUrl={mcpUrl} tokenKey={tokenKey} />
         </TabsContent>
       </Tabs>
       <p className="text-sm text-muted-foreground">
